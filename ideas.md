@@ -215,13 +215,13 @@ graph TD
 
 | Stage | Latency Budget | Method |
 |-------|---------------|--------|
-| Bandpass filtering | <1 ms | IIR filters; separate theta (4-8 Hz), gamma (30-100 Hz), ripple (150-250 Hz) bands |
+| Bandpass filtering | <1 ms (compute) | IIR filters; separate theta (4-8 Hz), gamma (30-100 Hz), ripple (150-250 Hz) bands. Filter group delay (tens of ms for the theta band) is budgeted separately from compute latency and compensated by forward phase prediction |
 | Artifact rejection | <2 ms | Template matching for movement/EMG artifacts; adaptive thresholding |
 | SWR detection | <10 ms | Ripple-band power threshold for onset detection; duration criterion (>25 ms) applied afterwards for event confirmation; validated against offline detection |
 | Spike sorting | <5 ms | Neuromorphic on-chip sorting (Tier 1); not available in Tier 2 |
-| Phase estimation | <5 ms | Hilbert transform on buffered theta signal for PAC computation |
+| Phase estimation | <5 ms (compute) | Hilbert transform on buffered theta signal, with forward prediction to the present sample, for PAC computation |
 
-**Total closed-loop latency target:** <25 ms (Tier 1), <50 ms (Tier 2)
+**Total closed-loop latency target:** <25 ms (Tier 1), <50 ms (Tier 2). The stages run in series; their compute budgets sum to 23 ms.
 
 ### 5.2 Neural Decoders
 
@@ -745,7 +745,7 @@ The manifold-constrained VAE is trained on two data sources: (1) paired (content
 
 | Stage | Latency Budget | Method |
 |-------|---------------|--------|
-| Theta phase estimation | <2 ms | Real-time Hilbert transform on hippocampal LFP |
+| Theta phase estimation | <2 ms (compute) | Causal phase estimate from band-passed hippocampal LFP: Hilbert transform with forward prediction to compensate filter group delay |
 | Phase-sequence scheduling | <1 ms | Map temporal sequence elements to theta-phase positions; precompute per-cycle delivery schedule |
 | Pattern loading | <1 ms | Pre-computed patterns buffered in on-implant memory |
 | Inhibitory pre-activation | <2 ms | VIP+ opsin pulse to open disinhibitory window ~10 ms before excitatory injection |
@@ -754,7 +754,7 @@ The manifold-constrained VAE is trained on two data sources: (1) paired (content
 | Adaptation | <2 ms | Online adjustment of stimulation amplitude based on evoked response and manifold adherence; adaptive neuromodulation principles ([Lampert et al., 2025](References.md)) applied at the single-injection timescale |
 | Polysynaptic propagation model | Pre-computed | Predicts how injected current will propagate through direct and polysynaptic pathways ([Hughes et al., 2026](References.md)); stimulation parameters are pre-compensated for downstream activation to ensure the net evoked pattern matches the target |
 
-**Total injection latency target:** <15 ms (the stage budgets above sum to 12 ms; must complete within a single theta-phase window, delivering sequence elements across the ~167 ms theta cycle at 6 Hz with ~5-10 ms phase precision). The ~10 ms inhibitory pre-activation lead is a scheduled offset ahead of each delivery, outside this budget. The injection controller implements the high-dimensional stimulation paradigm demonstrated by Kim et al. (2025), delivering independent current patterns across dozens of electrodes simultaneously to produce precise synthetic neural codes ([Kim et al., 2025](References.md)).
+**Total injection latency target:** <15 ms (the stage budgets above, executed in series, sum to 12 ms; must complete within a single theta-phase window, delivering sequence elements across the ~167 ms theta cycle at 6 Hz with ~5-10 ms phase precision). The ~10 ms inhibitory pre-activation lead is a scheduled offset ahead of each delivery, outside this budget. The injection controller implements the high-dimensional stimulation paradigm demonstrated by Kim et al. (2025), delivering independent current patterns across dozens of electrodes simultaneously to produce precise synthetic neural codes ([Kim et al., 2025](References.md)).
 
 ### 5.3 Verification Decoder
 
@@ -1209,7 +1209,7 @@ P(\text{success}) \;=\; P(\text{manifold}) \cdot P(\text{attractor}) \cdot P(\te
 - $P(\text{STC capture})$ — prior belief that the injected trace is captured by synaptic tagging within the consolidation window (Frey & Morris, 1997; Chong et al., 2025), modulated by the presence of behavioral reward or neuromodulatory co-stimulation.
 - $P(\text{replay})$ — prior belief that a captured trace is incorporated into spontaneous SWR replay, conditional on attractor formation (Fernández-Ruiz et al., 2019; Yang et al., 2024; Robinson et al., 2026).
 
-The value of the full product depends on the priors adopted. The product can be no larger than its smallest factor, so $P(\text{success})$ is bounded by the most uncertain prior, $P(\text{MIMO fidelity})$, and is below 1 per single write whenever any factor is (five priors of 0.9 give ≈ 0.59), motivating multiple injection attempts, strong controls, and convergent-evidence verification. The experiments below are designed so that Phase 0 validation produces the first *empirical* replacement for $P(\text{MIMO fidelity})$ before de novo writing is attempted — converting this factor from a prior to a posterior.
+The value of the full product depends on the priors adopted. The product can be no larger than its smallest factor, so $P(\text{success})$ is bounded by the most uncertain prior, $P(\text{MIMO fidelity})$, and is below 1 per single write whenever any factor is (five priors of 0.9 give ≈ 0.59), motivating multiple injection attempts, strong controls, and convergent-evidence verification. If attempts were independent, the probability of at least one success in $n$ attempts would be $1 - (1 - P(\text{success}))^{n}$; because successive injections share electrodes and brain state, this is an upper-bound idealisation. The assumed value of each prior, and the resulting product, are pre-registered before Phase 0. The experiments below are designed so that Phase 0 validation produces the first *empirical* replacement for $P(\text{MIMO fidelity})$ before de novo writing is attempted — converting this factor from a prior to a posterior.
 
 ### 2.10 Obstacle (b): biophysical constraints and content-specificity of electrical microstimulation
 
@@ -1270,7 +1270,7 @@ A synthetic CA1 pattern is generated for "Arm X = reward" by:
 
 The generated pattern **p** is verified computationally before injection:
 
-**Attractor verification.** Simulated CA3 recurrent dynamics starting from the seed (25% of target neurons) must converge to the full target with cosine similarity ≥ 0.90 without entering the basin of any existing attractor.
+**Attractor verification.** Simulated CA3 recurrent dynamics starting from the seed (25% of target neurons) must converge to the full target with cosine similarity ≥ 0.90 without entering the basin of any existing attractor (for a binary pattern, a 25% seed has cosine similarity √0.25 = 0.5 with the full target before completion).
 
 **Similarity constraint.** The similarity between **p** and each existing memory pattern is
 
@@ -1327,7 +1327,7 @@ Injection occurs during quiet wakefulness, verified by low theta/delta ratio in 
 
 ### 3.10 Statistical analysis and closed-loop adjustment
 
-Primary outcome (proportion of time in Arm X vs. Arm Y) is analyzed with a mixed-effects model with group (4 levels) as a fixed effect and animal as a random effect. A significant Group × Arm interaction with post-hoc Arm X preference only in the Injection group supports the hypothesis. Power analysis under α = 0.05, power = 0.80, and expected d = 0.9 (based on optogenetic false-memory effect sizes; Ramirez et al., 2013; Liu et al., 2014) yields n = 21 per group. SWR replay content is analyzed with a permutation test as specified in §3.8.
+Primary outcome (proportion of time in Arm X vs. Arm Y) is analyzed with a mixed-effects model with group (4 levels) as a fixed effect and animal as a random effect. A significant Group × Arm interaction with post-hoc Arm X preference only in the Injection group supports the hypothesis. Power analysis under α = 0.05, power = 0.80, and expected d = 0.9 (based on optogenetic false-memory effect sizes; Ramirez et al., 2013; Liu et al., 2014) yields n = 21 per group for a two-group contrast; the sample size is confirmed by simulation-based power analysis of the full four-group mixed-effects model before enrolment. SWR replay content is analyzed with a permutation test as specified in §3.8.
 
 **Finite-difference closed-loop adjustment.** Within-injection optimization uses a measured, not analytic, gradient. Prior to each injection epoch, a brief 10 ms probe pulse is delivered on each channel in turn and the evoked population vector $\mathbf{r}_i$ is recorded (with $r_{ij}$ the response of unit $j$ to a probe on channel $i$); the finite-difference Jacobian
 
@@ -1335,7 +1335,7 @@ Primary outcome (proportion of time in Arm X vs. Arm Y) is analyzed with a mixed
 \hat{J}_{ji} \;=\; \frac{r_{ij}^{(I_i + \Delta I)} - r_{ij}^{(I_i)}}{\Delta I}
 ```
 
-is estimated by regressing evoked response changes on probe-current perturbations ($\Delta I$ small relative to main injection current). Current updates are
+is estimated by regressing evoked response changes on probe-current perturbations ($\Delta I$ small relative to main injection current, and within the range over which the evoked response is verified to be approximately linear in probe current). Current updates are
 
 ```math
 \Delta \mathbf{I} \;=\; -\eta\,\hat{J}^{\top}(\mathbf{r}_t - \mathbf{p}_{\text{target}}),
@@ -1751,7 +1751,7 @@ We define a bridge-specific posterior update rule. Let $\pi$ denote a prior on a
 \pi_\text{post} \;=\; \frac{\alpha + k}{\alpha + \beta + n} \;=\; \frac{\pi N_\text{equiv} + k}{N_\text{equiv} + n}.
 ```
 
-$N_\text{equiv}$ is pre-registered for each factor, and the posterior moves only as far as the bridge's sample allows: for $\pi = 0.5$ and $N_\text{equiv} = 10$, a perfect result gives 0.64 at $n = 4$ and 0.69 at $n = 6$. This rule lets each bridge produce a credible interval rather than a binary pass/fail verdict (Gordon et al., 2024) and integrates cleanly with the partial-result reporting framework adopted in §3 and §4 of the previous experiments.
+$N_\text{equiv}$ is pre-registered for each factor, and the posterior moves only as far as the bridge's sample allows: for $\pi = 0.5$ and $N_\text{equiv} = 10$, a perfect result gives 0.64 at $n = 4$ and 0.69 at $n = 6$. By Beta–binomial conjugacy the full posterior is Beta($\alpha + k$, $\beta + n - k$), and the 95% credible interval is taken between its 2.5th and 97.5th percentiles. This rule lets each bridge produce a credible interval rather than a binary pass/fail verdict (Gordon et al., 2024) and integrates cleanly with the partial-result reporting framework adopted in §3 and §4 of the previous experiments.
 
 ---
 
@@ -1781,7 +1781,7 @@ For each animal passing Phase 0, a fourth chamber (Chamber D) never previously a
 
 ### 3.6 Phase 2 — Injection (Week 11)
 
-Injection occurs during quiet wakefulness with confirmed low locomotion and low theta/delta ratio in hippocampal LFP, matching the previous protocol (§3.7 of previous). Stimulation parameters are scaled to macaque hippocampal volume and single-unit density, interpolated between mouse (10–50 μA; Experiment 1 previous) and human (20–80 μA; Experiment 2 previous): 15–60 μA per microwire, charge-balanced biphasic pulses (200 μs per phase), theta-trough-locked (180° ± 15°), 20 theta cycles (≈ 3.3 s at 6 Hz) per epoch, 5 epochs spaced 20 minutes apart. Ventral tegmental area stimulation at 30 μA is delivered 500 ms after each epoch to co-engage the dopaminergic plasticity axis (Lisman & Grace, 2005; Tsetsenis et al., 2023). Charge density stays below the 1.7 mC/cm² benchmark (Chen et al., 2020; Kim et al., 2025) at the microwire–tissue interface. A nested inhibition-respecting control sub-condition uses 25% lower per-channel current to reduce recruited volume (Liao et al., 2024; Hughes et al., 2026).
+Injection occurs during quiet wakefulness with confirmed low locomotion and low theta/delta ratio in hippocampal LFP, matching the previous protocol (§3.7 of previous). Stimulation parameters are scaled to macaque hippocampal volume and single-unit density, interpolated between mouse (10–50 μA; Experiment 1 previous) and human (20–80 μA; Experiment 2 previous): 15–60 μA per microwire, charge-balanced biphasic pulses (200 μs per phase), theta-trough-locked (180° ± 15°), 20 theta cycles (≈ 3.3 s at 6 Hz) per epoch, 5 epochs spaced 20 minutes apart. Ventral tegmental area stimulation at 30 μA is delivered 500 ms after each epoch to co-engage the dopaminergic plasticity axis (Lisman & Grace, 2005; Tsetsenis et al., 2023). Charge density stays below the 1.7 mC/cm² benchmark (Chen et al., 2020; Kim et al., 2025) at the microwire–tissue interface: at the 60 μA maximum, 60 μA × 200 μs = 12 nC per phase over the ≈ 1.26 × 10⁻⁵ cm² end face of a 40-μm wire (the assumed exposed area) gives ≈ 0.95 mC/cm². A nested inhibition-respecting control sub-condition uses 25% lower per-channel current to reduce recruited volume (Liao et al., 2024; Hughes et al., 2026).
 
 ### 3.7 Phase 3 — Verification (Weeks 11–14)
 
@@ -1909,9 +1909,9 @@ Previous Experiment 2 writes a single word–image pair per participant (previou
 
 ### 6.2 Hypothesis and pre-registered decision rules
 
-**Primary hypothesis.** Sequential writing of five structurally related word–image pairs produces neural geometry — measured by representational dissimilarity matrices (RDMs; Nili et al., 2014) across hippocampus and temporal cortex — that mirrors the geometry of matched naturally learned pairs, as assessed by Spearman correlation between written-set and naturally-learned-set RDMs (target $\rho \geq 0.5$ at p < 0.05 permutation).
+**Primary hypothesis.** Sequential writing of five structurally related word–image pairs produces neural geometry — measured by representational dissimilarity matrices (RDMs; Nili et al., 2014) across hippocampus and temporal cortex — that mirrors the geometry of matched naturally learned pairs, as assessed by Spearman correlation between written-set and naturally-learned-set RDMs (target effect size $\rho \geq 0.5$, with exact permutation p < 0.05).
 
-**Pre-registered decision rules.** The null is rejected only if (i) retrieval fidelity for the written pairs individually exceeds the 0.80 threshold of previous Experiment 2 on ≥ 50% of correct-response trials, (ii) the RDM correlation between written and natural sets exceeds $\rho = 0.5$ at p < 0.05 by participant-wise permutation, and (iii) interference analysis shows that writing pair $k$ does not degrade retrieval of pairs $1, \ldots, k-1$ by more than 0.05 in cosine fidelity.
+**Pre-registered decision rules.** The null is rejected only if (i) retrieval fidelity for the written pairs individually exceeds the 0.80 threshold of previous Experiment 2 on ≥ 50% of correct-response trials, (ii) the RDM correlation between written and natural sets reaches the effect-size threshold $\rho \geq 0.5$ with an exact participant-wise permutation p < 0.05, and (iii) interference analysis shows that writing pair $k$ does not degrade retrieval of pairs $1, \ldots, k-1$ by more than 0.05 in cosine fidelity.
 
 ### 6.3 Participants
 
@@ -1985,7 +1985,7 @@ Ten adults aged 18–65 as in previous Experiment 3, with bilateral hippocampal 
 \text{reinstatement}_t = \frac{\text{cov}\bigl(\mathbf{c}_t^\text{written}, \bar{\mathbf{c}}^\text{natural}\bigr)}{\text{var}\bigl(\bar{\mathbf{c}}^\text{natural}\bigr)}
 ```
 
-, where $\mathbf{c}_t^\text{written}$ is the cortical high-gamma envelope during retrieval at time $t$, and $\bar{\mathbf{c}}^\text{natural}$ is the participant's average cortical high-gamma envelope during natural-fact retrieval. A value of 1 indicates reinstatement at natural amplitude; values above 1 indicate a larger-than-natural response.
+, where $\mathbf{c}_t^\text{written}$ is the cortical high-gamma envelope during retrieval at time $t$, and $\bar{\mathbf{c}}^\text{natural}$ is the participant's average cortical high-gamma envelope during natural-fact retrieval; covariance and variance are computed across contacts and within-retrieval time samples. A value of 1 indicates reinstatement at natural amplitude; values above 1 indicate a larger-than-natural response.
 
 ### 7.5 Parallel condition: non-schema-compatible written fact
 
