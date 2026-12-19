@@ -217,7 +217,7 @@ graph TD
 |-------|---------------|--------|
 | Bandpass filtering | <1 ms | IIR filters; separate theta (4-8 Hz), gamma (30-100 Hz), ripple (150-250 Hz) bands |
 | Artifact rejection | <2 ms | Template matching for movement/EMG artifacts; adaptive thresholding |
-| SWR detection | <10 ms | Ripple-band power threshold + duration criterion (>25 ms); validated against offline detection |
+| SWR detection | <10 ms | Ripple-band power threshold for onset detection; duration criterion (>25 ms) applied afterwards for event confirmation; validated against offline detection |
 | Spike sorting | <5 ms | Neuromorphic on-chip sorting (Tier 1); not available in Tier 2 |
 | Phase estimation | <5 ms | Hilbert transform on buffered theta signal for PAC computation |
 
@@ -499,7 +499,7 @@ Critically, Sadtler et al. (2014) demonstrated in a closed-loop BCI paradigm tha
 
 Hippocampal place cells do not merely fire at higher rates in their preferred locations — they systematically shift their spike timing relative to the ongoing theta oscillation as the animal traverses the place field ([O'Keefe & Recce, 1993](#9-references)). This **phase precession** means that the phase of a spike relative to theta encodes the animal's position within the field with higher resolution than rate coding alone.
 
-At the population level, phase precession compresses behavioral sequences (spanning seconds) into single theta cycles (~125 ms), bringing representations of temporally distant events into the ~20 ms window required for spike-timing-dependent plasticity (STDP) ([Skaggs et al., 1996](#9-references)). This theta-cycle compression is how the hippocampus binds sequential experiences into associative chains.
+At the population level, phase precession compresses behavioral sequences (spanning seconds) into single theta cycles (~125-250 ms across the 4-8 Hz band), bringing representations of temporally distant events into the ~20 ms window required for spike-timing-dependent plasticity (STDP) ([Skaggs et al., 1996](#9-references)). This theta-cycle compression is how the hippocampus binds sequential experiences into associative chains.
 
 **Design implication:** Writing episodic or sequential memories requires controlling not just **which** neurons fire but **when within the theta cycle** they fire. A rate-coded injection (correct neurons, wrong timing) will produce a snapshot memory — a static scene without temporal structure. A phase-coded injection (correct neurons at correct theta phases) will produce a sequence memory — an experience with narrative flow. The injection controller must deliver stimulation pulses with theta-phase precision (~5-10 ms resolution within the ~125 ms theta cycle), with earlier phases encoding earlier events in the sequence. This doubles the information bandwidth of injection: rate encodes content identity, phase encodes temporal order.
 
@@ -717,7 +717,7 @@ The synaptic tagging and capture mechanism (§2.5) requires neuromodulatory supp
 | Requirement | Memory Writing | Memory Enhancement |
 |-------------|----------------|-------------------------------|
 | Decoder type | Generative (content → manifold-constrained neural pattern) | Discriminative (neural pattern → label) |
-| Latency budget | <10 ms (injection must lock to specific theta phase) | <25 ms (closed-loop stimulation) |
+| Latency budget | <15 ms (injection must lock to specific theta phase) | <25 ms (closed-loop stimulation) |
 | Compute | On-implant neuromorphic + external GPU cluster; neuromorphic architectures designed for brain rewiring applications ([Chiappalone et al., 2022](References.md)) provide the on-implant substrate | On-implant neuromorphic chip |
 | Model complexity | Manifold-constrained VAE/diffusion generative model + attractor landscape simulator | CNN/LFADS classifier |
 | Calibration data | Paired (content, neural) recordings over weeks + manifold estimation from spontaneous activity | Neural recordings during task performance |
@@ -754,7 +754,7 @@ The manifold-constrained VAE is trained on two data sources: (1) paired (content
 | Adaptation | <2 ms | Online adjustment of stimulation amplitude based on evoked response and manifold adherence; adaptive neuromodulation principles ([Lampert et al., 2025](References.md)) applied at the single-injection timescale |
 | Polysynaptic propagation model | Pre-computed | Predicts how injected current will propagate through direct and polysynaptic pathways ([Hughes et al., 2026](References.md)); stimulation parameters are pre-compensated for downstream activation to ensure the net evoked pattern matches the target |
 
-**Total injection latency target:** <10 ms (must complete within a single theta-phase window, delivering sequence elements across the ~125 ms theta cycle with ~5-10 ms phase precision). The injection controller implements the high-dimensional stimulation paradigm demonstrated by Kim et al. (2025), delivering independent current patterns across dozens of electrodes simultaneously to produce precise synthetic neural codes ([Kim et al., 2025](References.md)).
+**Total injection latency target:** <15 ms (the stage budgets above sum to 12 ms; must complete within a single theta-phase window, delivering sequence elements across the ~167 ms theta cycle at 6 Hz with ~5-10 ms phase precision). The ~10 ms inhibitory pre-activation lead is a scheduled offset ahead of each delivery, outside this budget. The injection controller implements the high-dimensional stimulation paradigm demonstrated by Kim et al. (2025), delivering independent current patterns across dozens of electrodes simultaneously to produce precise synthetic neural codes ([Kim et al., 2025](References.md)).
 
 ### 5.3 Verification Decoder
 
@@ -914,7 +914,7 @@ Every injected pattern must lie on the intrinsic manifold of the target neural p
 3. During injection, the manifold tracker projects the real-time evoked population vector onto the manifold and computes the residual
 4. If the residual exceeds threshold, the system immediately adjusts stimulation parameters to bring activity back on-manifold
 
-**Implication for capacity:** The dimensionality of the hippocampal manifold (estimated at ~20-50 independent dimensions in rodent CA1) sets a theoretical upper bound on the number of distinct writable memories. Memory capacity scales exponentially with manifold dimensionality but is further limited by attractor basin spacing. The system should estimate remaining capacity before each write and warn when approaching saturation.
+**Implication for capacity:** The dimensionality of the hippocampal manifold (estimated at ~20-50 independent dimensions in rodent CA1) sets a theoretical upper bound on the number of mutually orthogonal writable patterns. The number of distinct patterns that only need to stay below a similarity threshold can be far larger — it scales exponentially with manifold dimensionality — but is further limited by attractor basin spacing. The system should estimate remaining capacity before each write and warn when approaching saturation.
 
 ### 7.5 Inhibitory Landscape Engineering
 
@@ -934,11 +934,11 @@ Episodic memories are not static snapshots — they are temporal sequences. Writ
 **Protocol:**
 1. Decompose the episodic memory specification into an ordered sequence of scene elements (S₁, S₂, ... Sₙ)
 2. Assign each element to a theta-phase position: S₁ at late theta phase (360°), Sₙ at early theta phase (~0°), intermediate elements linearly interpolated
-3. During injection, deliver stimulation for each element at its assigned phase within a single theta cycle (~125 ms)
+3. During injection, deliver stimulation for each element at its assigned phase within a single theta cycle (~167 ms at 6 Hz)
 4. Repeat across multiple theta cycles to build STDP-mediated associative links between sequential elements
 5. During artificial replay, preserve the phase structure in the compressed SWR-format sequence
 
-**Capacity:** A single theta cycle can encode ~5-7 sequential elements (limited by the ~20 ms inter-element spacing required for STDP). Longer sequences require chaining across multiple theta cycles, with overlap at boundaries. This matches the known capacity limit of hippocampal sequence coding and explains why episodic memories have a natural "chunk" structure.
+**Capacity:** A single theta cycle can encode ~6-8 sequential elements (limited by the ~20 ms inter-element spacing required for STDP: ~6 at 8 Hz, ~8 at 6 Hz). Longer sequences require chaining across multiple theta cycles, with overlap at boundaries. This matches the known capacity limit of hippocampal sequence coding and explains why episodic memories have a natural "chunk" structure.
 
 ### 7.7 Associative Bridging
 
@@ -1195,7 +1195,7 @@ The MIMO model captures the nonlinear transformation performed by hippocampal CA
 
 ### 2.9 Obstacle (a): the extrapolation gap, as Bayesian priors
 
-De novo memory writing extends the MIMO framework from enhancing existing codes to generating codes for content that was never experienced. We model the probability of a successful single write as the product of five conditionally independent factors:
+De novo memory writing extends the MIMO framework from enhancing existing codes to generating codes for content that was never experienced. We model the probability of a successful single write as the product of five factors, each conditional on the preceding steps having succeeded:
 
 ```math
 P(\text{success}) \;=\; P(\text{manifold}) \cdot P(\text{attractor}) \cdot P(\text{MIMO fidelity}) \cdot P(\text{STC capture}) \cdot P(\text{replay})
@@ -1209,7 +1209,7 @@ P(\text{success}) \;=\; P(\text{manifold}) \cdot P(\text{attractor}) \cdot P(\te
 - $P(\text{STC capture})$ — prior belief that the injected trace is captured by synaptic tagging within the consolidation window (Frey & Morris, 1997; Chong et al., 2025), modulated by the presence of behavioral reward or neuromodulatory co-stimulation.
 - $P(\text{replay})$ — prior belief that a captured trace is incorporated into spontaneous SWR replay, conditional on attractor formation (Fernández-Ruiz et al., 2019; Yang et al., 2024; Robinson et al., 2026).
 
-The value of the full product depends on the priors adopted. Under any plausible choice, $P(\text{success})$ is well below 1 per single write, motivating multiple injection attempts, strong controls, and convergent-evidence verification. The experiments below are designed so that Phase 0 validation produces the first *empirical* replacement for $P(\text{MIMO fidelity})$ before de novo writing is attempted — converting this factor from a prior to a posterior.
+The value of the full product depends on the priors adopted. The product can be no larger than its smallest factor, so $P(\text{success})$ is bounded by the most uncertain prior, $P(\text{MIMO fidelity})$, and is below 1 per single write whenever any factor is (five priors of 0.9 give ≈ 0.59), motivating multiple injection attempts, strong controls, and convergent-evidence verification. The experiments below are designed so that Phase 0 validation produces the first *empirical* replacement for $P(\text{MIMO fidelity})$ before de novo writing is attempted — converting this factor from a prior to a posterior.
 
 ### 2.10 Obstacle (b): biophysical constraints and content-specificity of electrical microstimulation
 
@@ -1246,7 +1246,7 @@ This experiment is the de-risking linchpin of the translational pipeline. It add
 
 ### 3.3 Subjects
 
-Adult male and female C57BL/6J mice (n = 48 in the primary cohort; 12 per arm across four conditions plus an additional n = 12 for Phase 0), aged 10–14 weeks at surgery. All procedures follow institutional IACUC protocols. Bilateral Neuropixels 2.0 probes (Ye et al., 2025) are chronically implanted to target CA1, CA3, and dentate gyrus, yielding simultaneous recordings of approximately 200–400 well-isolated single units per hemisphere.
+Adult male and female C57BL/6J mice (n = 84 in the primary cohort; 21 per arm across four conditions plus an additional n = 12 for Phase 0), aged 10–14 weeks at surgery. All procedures follow institutional IACUC protocols. Bilateral Neuropixels 2.0 probes (Ye et al., 2025) are chronically implanted to target CA1, CA3, and dentate gyrus, yielding simultaneous recordings of approximately 200–400 well-isolated single units per hemisphere.
 
 ### 3.4 Phase 0 — MIMO Validation and direct estimation of $P(\text{MIMO fidelity})$ (Days 1–21)
 
@@ -1272,19 +1272,19 @@ The generated pattern **p** is verified computationally before injection:
 
 **Attractor verification.** Simulated CA3 recurrent dynamics starting from the seed (25% of target neurons) must converge to the full target with cosine similarity ≥ 0.90 without entering the basin of any existing attractor.
 
-**Orthogonality constraint.** The similarity between **p** and each existing memory pattern is
+**Similarity constraint.** The similarity between **p** and each existing memory pattern is
 
 ```math
 \text{sim}(\mathbf{p}, \mathbf{m}_i) \;=\; \frac{\mathbf{p} \cdot \mathbf{m}_i}{\|\mathbf{p}\|\,\|\mathbf{m}_i\|}.
 ```
 
-The orthogonality threshold is **not assumed** but derived from calibration data: let $s_\text{nat}$ be the distribution of pairwise similarities between distinct calibrated memories $\mathbf{m}_i, \mathbf{m}_j\ (i \ne j)$. The required threshold is
+The similarity threshold is **not assumed** but derived from calibration data: let $s_\text{nat}$ be the distribution of pairwise similarities between distinct calibrated memories $\mathbf{m}_i, \mathbf{m}_j\ (i \ne j)$. The required threshold is
 
 ```math
 \text{sim}(\mathbf{p}, \mathbf{m}_i) \;<\; \mu_{s_\text{nat}} + 2\sigma_{s_\text{nat}} \quad \forall\, i,
 ```
 
-that is, the new pattern must be less similar to any existing memory than the upper 2σ tail of natural inter-memory similarity. This converts an arbitrary threshold into an empirical one, grounded in the participant's own manifold geometry.
+that is, the new pattern must not be unusually similar to any existing memory relative to natural inter-memory similarity (whatever the shape of that distribution, at most a quarter of natural pairs can reach this bound). This converts an arbitrary threshold into an empirical one, grounded in the participant's own manifold geometry.
 
 **Manifold residual.**
 
@@ -1292,7 +1292,7 @@ that is, the new pattern must be less similar to any existing memory than the up
 d_{\perp}(\mathbf{p}, \mathcal{M}) \;=\; \|\mathbf{p} - \text{proj}_{\mathcal{M}}(\mathbf{p})\| \;<\; \epsilon,
 ```
 
-where $\epsilon$ is set to the 95th percentile of residuals observed for naturally occurring activity in the calibration window — again, an empirical threshold.
+where $\epsilon$ is set to the 95th percentile of residuals observed for naturally occurring activity in the calibration window — again, an empirical threshold. A pattern generated by orthogonal projection has zero residual by construction, so this criterion is evaluated on the evoked population activity $\mathbf{r}$ during probe and injection epochs: $d_{\perp}(\mathbf{r}, \mathcal{M}) < \epsilon$.
 
 ### 3.7 Phase 3 — Injection (Day 37)
 
@@ -1320,19 +1320,19 @@ Injection occurs during quiet wakefulness, verified by low theta/delta ratio in 
 
 | Group | Treatment | Purpose |
 |-------|-----------|---------|
-| **Sham** (n = 12) | Electrode insertion, anesthesia, VTA stimulation, no hippocampal stimulation | Controls for surgical, arousal, and dopaminergic effects |
-| **Random-manifold** (n = 12) | Manifold-constrained random pattern (no spatial or reward content) delivered with identical parameters | Controls for non-specific stimulation effects; tests content-specificity |
-| **Off-manifold** (n = 12) | Same target content (Arm X–reward) but pattern forced off-manifold by orthogonal-noise addition | Tests necessity of manifold adherence (Sadtler et al., 2014) |
-| **Injection** (n = 12) | Full protocol | Experimental group |
+| **Sham** (n = 21) | Electrode insertion, anesthesia, VTA stimulation, no hippocampal stimulation | Controls for surgical, arousal, and dopaminergic effects |
+| **Random-manifold** (n = 21) | Manifold-constrained random pattern (no spatial or reward content) delivered with identical parameters | Controls for non-specific stimulation effects; tests content-specificity |
+| **Off-manifold** (n = 21) | Same target content (Arm X–reward) but pattern forced off-manifold by orthogonal-noise addition | Tests necessity of manifold adherence (Sadtler et al., 2014) |
+| **Injection** (n = 21) | Full protocol | Experimental group |
 
 ### 3.10 Statistical analysis and closed-loop adjustment
 
-Primary outcome (proportion of time in Arm X vs. Arm Y) is analyzed with a mixed-effects model with group (4 levels) as a fixed effect and animal as a random effect. A significant Group × Arm interaction with post-hoc Arm X preference only in the Injection group supports the hypothesis. Power analysis under α = 0.05, power = 0.80, and expected d = 0.9 (based on optogenetic false-memory effect sizes; Ramirez et al., 2013; Liu et al., 2014) yields n = 12 per group. SWR replay content is analyzed with a permutation test as specified in §3.8.
+Primary outcome (proportion of time in Arm X vs. Arm Y) is analyzed with a mixed-effects model with group (4 levels) as a fixed effect and animal as a random effect. A significant Group × Arm interaction with post-hoc Arm X preference only in the Injection group supports the hypothesis. Power analysis under α = 0.05, power = 0.80, and expected d = 0.9 (based on optogenetic false-memory effect sizes; Ramirez et al., 2013; Liu et al., 2014) yields n = 21 per group. SWR replay content is analyzed with a permutation test as specified in §3.8.
 
-**Finite-difference closed-loop adjustment.** Within-injection optimization uses a measured, not analytic, gradient. Prior to each injection epoch, a brief 10 ms probe pulse is delivered on each channel in turn and the evoked population vector $\mathbf{r}_i$ is recorded; the finite-difference Jacobian
+**Finite-difference closed-loop adjustment.** Within-injection optimization uses a measured, not analytic, gradient. Prior to each injection epoch, a brief 10 ms probe pulse is delivered on each channel in turn and the evoked population vector $\mathbf{r}_i$ is recorded (with $r_{ij}$ the response of unit $j$ to a probe on channel $i$); the finite-difference Jacobian
 
 ```math
-\hat{J}_{ij} \;=\; \frac{r_{ij}^{(I_i + \Delta I)} - r_{ij}^{(I_i)}}{\Delta I}
+\hat{J}_{ji} \;=\; \frac{r_{ij}^{(I_i + \Delta I)} - r_{ij}^{(I_i)}}{\Delta I}
 ```
 
 is estimated by regressing evoked response changes on probe-current perturbations ($\Delta I$ small relative to main injection current). Current updates are
@@ -1341,7 +1341,7 @@ is estimated by regressing evoked response changes on probe-current perturbation
 \Delta \mathbf{I} \;=\; -\eta\,\hat{J}^{\top}(\mathbf{r}_t - \mathbf{p}_{\text{target}}),
 ```
 
-with learning rate $\eta$ chosen per animal by line search on Phase 0 calibration trials. This grounds the closed loop in directly measured evoked responses.
+with learning rate $\eta$ chosen per animal by line search on Phase 0 calibration trials, accepting a step only if it lowers the squared error; for a locally linear response with $\mathbf{e} = \mathbf{r}_t - \mathbf{p}_{\text{target}}$ this requires $\eta\,\|\hat{J}\hat{J}^{\top}\mathbf{e}\|^{2} \le 2\,\|\hat{J}^{\top}\mathbf{e}\|^{2}$. This grounds the closed loop in directly measured evoked responses.
 
 ### 3.11 Expected results under pre-registered decision rules
 
@@ -1459,7 +1459,7 @@ Adults aged 18–65 with drug-resistant epilepsy and electrode coverage spanning
 *Temporal cortex semantic pattern.* Let $\{\mathbf{c}_1, \ldots, \mathbf{c}_n\}$ be the temporal-cortex retrieval patterns for $n$ known facts semantically related to the target, and let $D$ be an $n \times n$ semantic-distance matrix for these facts (computed from their representational similarity; Nili et al., 2014). Weights $\{w_i\}$ are obtained by ridge regression mapping semantic distance to pattern difference, cross-validated on held-out known facts: for each held-out fact $j$ the weights minimize
 
 ```math
-\sum_{k \ne j} \bigl\| \mathbf{c}_k - \sum_{i} w_i^{(j)} \mathbf{c}_i \bigr\|^{2} + \lambda \|\mathbf{w}^{(j)}\|^{2},
+\bigl\| \mathbf{c}_j - \sum_{i \ne j} w_i^{(j)} \mathbf{c}_i \bigr\|^{2} + \lambda \|\mathbf{w}^{(j)}\|^{2},
 ```
 
 with $\lambda$ selected by generalized cross-validation. The offset vector $\boldsymbol{\delta}$ is the mean pattern-difference vector between pairs of known facts at the target's semantic distance from its nearest neighbors. The target temporal-cortex pattern is
@@ -1482,7 +1482,7 @@ with $\text{proj}_{\mathcal{M}_c}$ the orthogonal projection onto the temporal-c
 e_t \;=\; 1 - \text{sim}(\mathbf{r}_t, \mathbf{p}_{\text{target}}),
 ```
 
-and current updates follow the finite-difference rule of §3.10 using probe pulses delivered between epochs, replacing the analytic gradient with an empirical Jacobian.
+which ranges from 0 (exact match) to 2 (anti-correlated response), and current updates follow the finite-difference rule of §3.10 using probe pulses delivered between epochs, replacing the analytic gradient with an empirical Jacobian.
 
 Each target fact receives 5 epochs of 20 theta cycles, spaced 15 minutes apart. Four facts are injected across a single day, with 45-minute breaks between facts. Mild behavioral reward (juice) follows each epoch.
 
@@ -1743,7 +1743,7 @@ The previous experiments models single-write success as
 P(\text{success}) \;=\; P(\text{manifold})\,\cdot\,P(\text{attractor})\,\cdot\,P(\text{MIMO fidelity})\,\cdot\,P(\text{STC capture})\,\cdot\,P(\text{replay}),
 ```
 
-where each factor is a prior and the product bounds the a priori probability of a successful write. The bridges convert several of these priors into measured posteriors. Bridge 1.5A delivers an NHP-specific estimate of $P(\text{MIMO fidelity})$ at human-compatible electrode geometry. Bridge 1.5B delivers a revised estimate of $P(\text{replay})$ under SWR-triggered injection and, indirectly, $P(\text{STC capture})$ through the dopaminergic novelty-reward pathway (Takeuchi et al., 2016; Lisman & Grace, 2005). Bridge 1.5C delivers a human-specific estimate of $P(\text{STC capture})$ under non-pharmacological LC engagement. Bridge 2.5A delivers an estimate of the cumulative write capacity before interference degrades retrieval, converting a previously unmeasured quantity into a participant-specific metric. Bridge 2.5B delivers a test of whether hippocampal-only injection recruits cortical reinstatement within 48 hours — an empirical replacement for the previously assumed necessity of multi-region injection.
+where each factor is a prior and the product is the a priori probability of a successful write. The bridges convert several of these priors into measured posteriors. Bridge 1.5A delivers an NHP-specific estimate of $P(\text{MIMO fidelity})$ at human-compatible electrode geometry. Bridge 1.5B delivers a revised estimate of $P(\text{replay})$ under SWR-triggered injection and, indirectly, $P(\text{STC capture})$ through the dopaminergic novelty-reward pathway (Takeuchi et al., 2016; Lisman & Grace, 2005). Bridge 1.5C delivers a human-specific estimate of $P(\text{STC capture})$ under non-pharmacological LC engagement. Bridge 2.5A delivers an estimate of the cumulative write capacity before interference degrades retrieval, converting a previously unmeasured quantity into a participant-specific metric. Bridge 2.5B delivers a test of whether hippocampal-only injection recruits cortical reinstatement within 48 hours — an empirical replacement for the previously assumed necessity of multi-region injection.
 
 We define a bridge-specific posterior update rule. Let $\pi$ denote a prior on any factor and $\hat{\pi}$ the empirical proportion of participants or trials meeting the pre-registered decision rule in the relevant bridge. Under a Beta($\alpha, \beta$) conjugate prior with $\alpha = \pi N_\text{equiv}$ and $\beta = (1 - \pi) N_\text{equiv}$, where $N_\text{equiv}$ is the equivalent prior sample size, the posterior after $k$ successes out of $n$ participants is
 
@@ -1751,7 +1751,7 @@ We define a bridge-specific posterior update rule. Let $\pi$ denote a prior on a
 \pi_\text{post} \;=\; \frac{\alpha + k}{\alpha + \beta + n} \;=\; \frac{\pi N_\text{equiv} + k}{N_\text{equiv} + n}.
 ```
 
-This rule lets each bridge produce a credible interval rather than a binary pass/fail verdict (Gordon et al., 2024) and integrates cleanly with the partial-result reporting framework adopted in §3 and §4 of the previous experiments.
+$N_\text{equiv}$ is pre-registered for each factor, and the posterior moves only as far as the bridge's sample allows: for $\pi = 0.5$ and $N_\text{equiv} = 10$, a perfect result gives 0.64 at $n = 4$ and 0.69 at $n = 6$. This rule lets each bridge produce a credible interval rather than a binary pass/fail verdict (Gordon et al., 2024) and integrates cleanly with the partial-result reporting framework adopted in §3 and §4 of the previous experiments.
 
 ---
 
@@ -1838,7 +1838,7 @@ Mice in the SWR-triggered condition undergo injection in a quiet home-cage setti
 \Delta \mathbf{I}_t \;=\; -\eta\,\hat{J}_t^{\top}(\mathbf{r}_t - \mathbf{p}_\text{target})\,\cdot\, \mathbb{1}[\text{SWR}_t],
 ```
 
-where $\mathbb{1}[\text{SWR}_t]$ is an indicator function that is 1 only within 30 ms after a detected ripple onset. Injection continues for 90 minutes or 200 SWR-triggered epochs, whichever comes first. Total injected charge is logged and compared across conditions. A nested low-current sub-condition (25% lower current) tests whether SWR-timing compensates for lower per-channel charge.
+where $\mathbb{1}[\text{SWR}_t]$ is an indicator function that is 1 only within 30 ms after a detected ripple onset. Injection continues until 200 SWR-triggered epochs have been delivered, up to a maximum of 90 minutes (200 epochs in 90 minutes requires more than 2.2 SWRs per minute); the delivered epoch count and total injected charge are logged, entered as covariates, and compared across conditions. A nested low-current sub-condition (25% lower current) tests whether SWR-timing compensates for lower per-channel charge.
 
 ### 4.7 Phase 3 — Verification (Days 23–30)
 
@@ -1935,17 +1935,17 @@ Let $\mathbf{r}_i^\text{(W)}$ and $\mathbf{r}_i^\text{(N)}$ denote the temporal-
 D^{(W)}_{ij} \;=\; 1 - \rho\bigl(\mathbf{r}_i^\text{(W)}, \mathbf{r}_j^\text{(W)}\bigr),\qquad D^{(N)}_{ij} \;=\; 1 - \rho\bigl(\mathbf{r}_i^\text{(N)}, \mathbf{r}_j^\text{(N)}\bigr),
 ```
 
-where $\rho$ denotes Pearson correlation. The schema-emergence score is the Spearman correlation between the lower triangles of $D^{(W)}$ and $D^{(N)}$. Null distributions are constructed by permuting pair identities across 5,000 iterations within each participant (Nili et al., 2014). A positive score indicates that the written set's representational geometry mirrors the natural set's.
+where $\rho$ denotes Pearson correlation. The schema-emergence score is the Spearman correlation between the lower triangles of $D^{(W)}$ and $D^{(N)}$. Null distributions are constructed by exact enumeration of all 120 relabellings of the five pair identities within each participant (Nili et al., 2014), giving p-values in steps of 1/120. A positive score indicates that the written set's representational geometry mirrors the natural set's.
 
 ### 6.6 Interference metric
 
 For each pair $k \in \{2, \ldots, 5\}$, the interference score is
 
 ```math
-\mathcal{I}_k \;=\; \frac{1}{k-1}\sum_{j=1}^{k-1} \bigl(f_j^\text{pre-}k - f_j^\text{post-}k\bigr),
+\mathcal{I}_k \;=\; \max_{1 \le j \le k-1} \bigl(f_j^\text{pre-}k - f_j^\text{post-}k\bigr),
 ```
 
-where $f_j^\text{pre-}k$ is the retrieval fidelity of pair $j$ before pair $k$'s injection and $f_j^\text{post-}k$ is the retrieval fidelity immediately after. The pre-registered tolerance is $\mathcal{I}_k < 0.05$ for all $k$; above this, the protocol is flagged as interference-limited and the maximum write capacity per session is reported (Spens & Burgess, 2024).
+where $f_j^\text{pre-}k$ is the retrieval fidelity of pair $j$ before pair $k$'s injection and $f_j^\text{post-}k$ is the retrieval fidelity immediately after, so that $\mathcal{I}_k$ is the largest fidelity drop among the previously written pairs. The pre-registered tolerance is $\mathcal{I}_k < 0.05$ for all $k$; above this, the protocol is flagged as interference-limited and the maximum write capacity per session is reported (Spens & Burgess, 2024).
 
 ### 6.7 Expected results
 
@@ -1979,13 +1979,13 @@ Ten adults aged 18–65 as in previous Experiment 3, with bilateral hippocampal 
 
 **Phase 2 — Hippocampal-only pattern generation and injection (Day 3).** The hippocampal MIMO code is generated per previous §4.3 with orthogonality verified (previous §3.6), and cross-region coherence is checked by estimating the expected cortical activation $T(\mathbf{h})$ from the hippocampal–cortical transfer function, requiring $\text{sim}(T(\mathbf{h}), \mathbf{t}_\text{schema}) > 0.5$ where $\mathbf{t}_\text{schema}$ is the schema-centroid cortical pattern. This relaxed threshold (compared to the 0.75 used in previous Experiment 3) reflects that the cortical pattern is *not* directly injected here — natural consolidation must build it. Injection parameters follow previous Experiment 2 Phase 4 (20–80 μA, biphasic, theta-trough-locked), but with juice-reward pairing as validated in Experiment 1.5C (or updated as that bridge dictates).
 
-**Phase 3 — Temporal-cortex reinstatement across timepoints (Days 3, 4, 5, 10).** High-gamma (70–150 Hz) power during retrieval of the written fact is extracted in temporal-cortex contacts and compared to matched high-gamma retrieval of 5 known facts and 5 control facts (Yaffe et al., 2017; Vaz et al., 2020). Reinstatement is defined as the proportion of the natural-retrieval high-gamma envelope recovered:
+**Phase 3 — Temporal-cortex reinstatement across timepoints (Days 3, 4, 5, 10).** High-gamma (70–150 Hz) power during retrieval of the written fact is extracted in temporal-cortex contacts and compared to matched high-gamma retrieval of 5 known facts and 5 control facts (Yaffe et al., 2017; Vaz et al., 2020). Reinstatement is defined as the regression slope of the written-fact high-gamma envelope on the natural-retrieval envelope:
 
 ```math
 \text{reinstatement}_t = \frac{\text{cov}\bigl(\mathbf{c}_t^\text{written}, \bar{\mathbf{c}}^\text{natural}\bigr)}{\text{var}\bigl(\bar{\mathbf{c}}^\text{natural}\bigr)}
 ```
 
-, where $\mathbf{c}_t^\text{written}$ is the cortical high-gamma envelope during retrieval at time $t$, and $\bar{\mathbf{c}}^\text{natural}$ is the participant's average cortical high-gamma envelope during natural-fact retrieval. Values near 1 indicate full reinstatement.
+, where $\mathbf{c}_t^\text{written}$ is the cortical high-gamma envelope during retrieval at time $t$, and $\bar{\mathbf{c}}^\text{natural}$ is the participant's average cortical high-gamma envelope during natural-fact retrieval. A value of 1 indicates reinstatement at natural amplitude; values above 1 indicate a larger-than-natural response.
 
 ### 7.5 Parallel condition: non-schema-compatible written fact
 
