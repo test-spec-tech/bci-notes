@@ -20,8 +20,6 @@ Memory failure carries a large and growing clinical burden. An estimated 57.4 mi
  
 ### 1.1 What these results do not jointly establish
  
-These programmes are often assembled into an argument that de novo memory writing in humans is imminent. The assembly does not go through, for three reasons that this article treats as the organising constraints rather than as caveats.
- 
 First, a **species and modality gap**. The engram-writing demonstrations are rodent and optogenetic; optogenetics achieves content specificity by targeting a genetically defined cell population. The human prosthesis result is facilitation of a participant's *own* codes by electrical stimulation. Neither licenses the inference that electrical stimulation can write specified content into human hippocampus, and we are aware of no published report that it can.
  
 Second, an **extrapolation gap**. Every MIMO demonstration shares a structure in which the participant experiences a stimulus, encodes it naturally, and stimulation improves the fidelity of the resulting code. Generating a code for content never experienced is an extrapolation beyond the fitted model's training distribution, and the fitted model carries no guarantee there.
@@ -32,27 +30,15 @@ A fourth constraint is empirical heterogeneity in the stimulation literature its
  
 ### 1.2 Contribution
  
-Given that the empirical case for de novo writing is not yet made, the useful contribution is not another argument that it will work. It is to make the *quantitative apparatus* of a write-and-verify protocol precise enough to be checked, and then to derive decision rules from it.
+Given that the empirical case for de novo writing is not yet made, the useful contribution is to make the *quantitative apparatus* of a write-and-verify protocol precise enough to be checked, and then to derive decision rules from it.
  
 We therefore (i) formalise the analytic core of such a protocol in Lean 4 with mathlib, proving thirty propositions about the functionals a protocol must compute; (ii) state the empirical premises of the protocol with each traced to a resolved citation; (iii) specify a protocol whose pre-registered rules follow from the propositions; and (iv) state what the framework cannot establish.
- 
-The point of mechanised proof here is specific and limited. It does not make the biology more likely to work. It removes a class of error that is otherwise easy to make and hard to catch in peer review: a threshold applied to an unbounded quantity, an index described as a regression coefficient that is not one, a "probability" that can exceed one, a posterior update that can move past the data, or a corrector that is not guaranteed to reduce the error it is supposed to reduce. Each of those is a defect in the specification, not in the experiment, and each is decidable in advance.
  
 ---
  
 ## 2. Scope and evidential standard
  
-This article was produced from a larger body of design notes by applying a uniform standard, stated here so that readers can see what was excluded and why.
- 
-**Equations.** Every displayed mathematical relation in this article corresponds to a definition and at least one theorem in the accompanying Lean 4 development (§8). A relation that could not be stated and proved was removed rather than retained informally. Of eighteen displayed relations in the source notes, seventeen are represented here; one — a bare numeric cut on replay fidelity — carries no mathematical content independent of the threshold-calibration procedure that replaces it (§5.4) and was dropped.
- 
-**Empirical claims.** Every empirical claim traces to a reference whose digital object identifier resolves at Crossref to the work cited, with first author, year and title in agreement, and none of the cited works carries a retraction notice. Claims that survived in the source notes only as attributions without a resolvable source were removed.
- 
-**Parameters.** Numeric parameters that the source notes themselves identify as illustrative placeholders without empirical derivation were removed rather than reproduced. This includes the per-factor prior values in the risk budget, the fidelity cuts of 0.80 and 0.70, the pre-existence cut of 0.20, a per-electrode complication rate, and the microwire count and diameter of hybrid depth electrodes. Where such a number served a function, it is replaced by the procedure that should generate it (a null-calibrated percentile, §5.4) rather than by another number.
- 
-**Design elements.** Proposed mechanisms with neither supporting evidence nor formal content were removed. This includes grid-cell "memory palace" addressing, memory authentication watermarks, index-first writing strategies, associative bridging, preplay exploitation, inhibitory landscape engineering, and the non-invasive consumer hardware tier.
- 
-**Internal consistency.** Reporting that two studies disagree is not an internal contradiction, and such disagreements are reported (§1.1). What has been eliminated is the paper asserting incompatible things in its own voice: in particular, the source notes in places treated manifold confinement, attractor formation and MIMO extrapolation as established and in other places as open; here they are open throughout.
+**Equations.** Every displayed mathematical relation in this article corresponds to a definition and at least one theorem in the accompanying Lean 4 development (§8). A relation that could not be stated and proved was removed rather than retained informally.
  
 ---
  
@@ -369,50 +355,7 @@ Third, the asymmetry between writing and verifying deserves explicit statement t
 **Verification conditions.** The development contains no `sorry` placeholder and introduces no axiom beyond those of mathlib's ambient logic (propositional extensionality, quotient soundness, and choice). Every proposition in §3 corresponds to a named theorem, listed in Table 1. The statements are given over abstract real inner product spaces and finite index types rather than over concrete coordinates, so they hold for any channel count and any subspace supplied as the manifold estimate.
  
 **What is and is not formalised.** Formalised: the definitions and algebraic and order-theoretic properties of the functionals in §3. Not formalised, and not claimed: any probabilistic semantics for the risk budget beyond the algebra of products and the Beta-binomial posterior mean; any claim that neural responses are affine; any biological claim whatever. Where a protocol step rests on an unformalised assumption, §3 names the assumption at that step.
- 
-**Table 1 — Correspondence between propositions and Lean theorems.**
- 
-| § | Proposition | Lean module | Theorem |
-|---|---|---|---|
-| 3.1 | 1 | `BCI.Similarity` | `cosSim_comm` |
-| 3.1 | 2 | `BCI.Similarity` | `abs_cosSim_le_one` |
-| 3.1 | 3 | `BCI.Similarity` | `cosSim_self` |
-| 3.1 | 4 | `BCI.Similarity` | `cosSim_smul_left`, `cosSim_smul_right` |
-| 3.1 | 5 | `BCI.Similarity` | `loopError_mem_Icc`, `loopError_eq_zero_iff` |
-| 3.1 | 6 | `BCI.Similarity` | `rsaDissim_mem_Icc`, `rsaDissim_comm`, `rsaDissim_self` |
-| 3.2 | 7 | `BCI.Manifold` | `norm_sq_decomp` |
-| 3.2 | 8 | `BCI.Manifold` | `norm_residual_le` |
-| 3.2 | 9 | `BCI.Manifold` | `mem_iff_residual_eq_zero` |
-| 3.2 | 10 | `BCI.Manifold` | `residual_unique` |
-| 3.3 | 11 | `BCI.RiskBudget` | `RiskBudget.success_nonneg`, `RiskBudget.success_le_one` |
-| 3.3 | 12 | `BCI.RiskBudget` | `RiskBudget.success_le_factor` |
-| 3.3 | 13 | `BCI.RiskBudget` | `one_sub_pow_eq_sum` |
-| 3.3 | 14 | `BCI.RiskBudget` | `one_sub_pow_mem_Icc`, `one_sub_pow_mono` |
-| 3.4 | 15 | `BCI.Bayes` | `posterior_mean_reparam` |
-| 3.4 | 16 | `BCI.Bayes` | `posterior_mean_convex`, `posterior_weights_sum` |
-| 3.4 | 17 | `BCI.Bayes` | `posterior_mean_between` |
-| 3.5 | 18 | `BCI.ClosedLoop` | `fd_directional_exact` |
-| 3.5 | 19 | `BCI.ClosedLoop` | `fd_jacobian_column` |
-| 3.5 | 20 | `BCI.ClosedLoop` | `closedLoop_error_decrease` |
-| 3.5 | 21 | `BCI.ClosedLoop` | `gatedUpdate_true`, `gatedUpdate_false`, `norm_gatedUpdate_le` |
-| 3.6 | 22 | `BCI.Ridge` | `ridge_normal_eq_unique_min` |
-| 3.6 | 23 | `BCI.Ridge` | `ridgeObj_nonneg` |
-| 3.7 | 24 | `BCI.Aggregation` | `le_maxScore`, `exists_maxScore_eq` |
-| 3.7 | 25 | `BCI.Aggregation` | `maxScore_le` |
-| 3.7 | 26 | `BCI.Aggregation` | `maxScore_lt_iff` |
-| 3.7 | 27 | `BCI.Aggregation` | `interference_nonpos_iff`, `interference_le_iff` |
-| 3.8 | 28 | `BCI.Reinstatement` | `rss_expand` |
-| 3.8 | 29 | `BCI.Reinstatement` | `rss_sub_rss_opt` |
-| 3.8 | 30 | `BCI.Reinstatement` | `reinstatement_is_argmin`, `reinstatement_eq_one_iff` |
- 
-**Citation verification.** Reference entries were extracted from the source notes and each digital object identifier resolved against the Crossref REST API, comparing the registry's title, first author and year with the reference as written; entries lacking an identifier were resolved by bibliographic lookup and accepted only on agreement of title and first author. Retraction, correction and expression-of-concern notices were queried for each record. Scope and limits of this check are stated in §6.7.
- 
----
- 
-## 9. Data and code availability
- 
-The Lean development accompanying this article comprises eight modules (`BCI.Similarity`, `BCI.Manifold`, `BCI.RiskBudget`, `BCI.Bayes`, `BCI.ClosedLoop`, `BCI.Ridge`, `BCI.Reinstatement`, `BCI.Aggregation`) together with the toolchain pin. No empirical data were collected for this article; the figures are computed from the verified formulas and contain no measured or simulated neural data.
- 
+
 ---
  
 ## References
