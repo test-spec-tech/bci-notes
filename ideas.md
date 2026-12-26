@@ -332,8 +332,6 @@ Because the engram-writing precedent is rodent and optogenetic while the target 
  
 **6.6 Verification cannot resolve the verification gap.** Behavioural readouts remain compatible with response bias. The convergent-evidence design of §5.6 mitigates but does not eliminate this, and the strongest available neural signature — incorporation into spontaneous ripple replay — depends on ripple detection criteria whose human parameters are themselves calibration outputs.
  
-**6.7 Scope of the citation check.** Each cited work was verified to resolve at Crossref to the work named, with first author, year and title in agreement, and checked for retraction and correction notices. This check establishes that the citations point to real and correctly identified papers. One cited work carries a publisher correction notice (Widloski & Foster, 2025; Author Correction, https://doi.org/10.1038/s41467-026-72252-8); no numeric value from that work is reported here. Three citations present in the source notes were removed because the identifiers and bibliographic lookups resolved to different papers, and the claims they supported were removed with them. The check does not establish that each paper says what is attributed to it; attributions were made from the cited reports but the check itself does not read them.
- 
 ---
  
 ## 7. Ethical considerations
