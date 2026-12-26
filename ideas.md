@@ -328,7 +328,7 @@ Because the engram-writing precedent is rodent and optogenetic while the target 
  
 **6.5 Relational versus fact-specific content.** By the construction of §3.6, the synthesised cortical target encodes relational position within existing representational geometry. Proposition 22 guarantees uniqueness of the weights, not specificity of the content. Foils drawn from the same neighbourhood are required, and even then a positive result is evidence of relational placement before it is evidence of fact-specific writing.
  
-**6.6 Verification cannot resolve the verification gap.** Behavioural readouts remain compatible with response bias. The convergent-evidence design of §5.6 mitigates but does not eliminate this, and the strongest available neural signature — incorporation into spontaneous ripple replay — depends on ripple detection criteria whose human parameters are themselves calibration outputs.
+**6.6 Verification cannot resolve the verification gap.** Behavioural readouts remain compatible with response bias. The convergent-evidence design of §5.6 mitigates this limitation, but it does not eliminate it. Moreover, the strongest available neural signature is incorporation into spontaneous ripple replay. That readout still relies on ripple-detection criteria whose human parameters are themselves calibration outputs.
  
 ---
  
