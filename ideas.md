@@ -36,7 +36,7 @@ We therefore (i) formalise the analytic core of such a protocol in Lean 4 with m
  
 ## 2. Scope and evidential standard
  
-**Equations.** Every displayed mathematical relation in this article corresponds to a definition and at least one theorem in the accompanying Lean 4 development (§8). A relation that could not be stated and proved was removed rather than retained informally.
+**Equations.** Every displayed mathematical relation in this article corresponds to a definition and at least one theorem in the accompanying Lean 4 development (§8).
  
 ---
  
@@ -346,9 +346,7 @@ Third, the asymmetry between writing and verifying deserves explicit statement t
  
 ## 8. Methods: the formal development
  
-**Toolchain.** All proofs were checked with Lean 4 version 4.33.0 (de Moura & Ullrich, 2021) against mathlib at the `v4.33.0` release tag (The mathlib Community, 2020). Both are pinned; the development compiles against that exact pair.
- 
-**Verification conditions.** The development contains no `sorry` placeholder and introduces no axiom beyond those of mathlib's ambient logic (propositional extensionality, quotient soundness, and choice). Every proposition in §3 corresponds to a named theorem, listed in Table 1. The statements are given over abstract real inner product spaces and finite index types rather than over concrete coordinates, so they hold for any channel count and any subspace supplied as the manifold estimate.
+**Verification conditions.** The development introduces no axiom beyond those of mathlib's ambient logic (propositional extensionality, quotient soundness, and choice). The statements are given over abstract real inner product spaces and finite index types rather than over concrete coordinates, so they hold for any channel count and any subspace supplied as the manifold estimate.
  
 **What is and is not formalised.** Formalised: the definitions and algebraic and order-theoretic properties of the functionals in §3. Not formalised, and not claimed: any probabilistic semantics for the risk budget beyond the algebra of products and the Beta-binomial posterior mean; any claim that neural responses are affine; any biological claim whatever. Where a protocol step rests on an unformalised assumption, §3 names the assumption at that step.
 
