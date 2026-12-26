@@ -1,8 +1,8 @@
 # brain computer interface notes
 
-# [references](https://github.com/test-spec-tech/bci-notes/blob/main/References.md)
+# [references](https://github.com/test-spec-tech/bci-notes/blob/main/references/References.md)
 
-* [memory and more references](https://github.com/test-spec-tech/bci-notes/blob/main/Memory.md)
+* [memory and more references](https://github.com/test-spec-tech/bci-notes/blob/main/references/Memory.md)
 
 # resources
 
