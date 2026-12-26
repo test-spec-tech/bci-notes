@@ -1,4 +1,4 @@
-# A machine-checked analytic framework for de novo hippocampal memory writing, with a falsifiable protocol specification
+# An analytic framework for de novo hippocampal memory writing, with a falsifiable protocol specification
  
 **Abstract**
  
@@ -51,31 +51,31 @@ Throughout, $E$ and $F$ are real inner product spaces, written additively, with 
 Retrieval fidelity, replay fidelity, template orthogonality and the closed-loop error are all built from one functional.
  
 **Definition 1 (similarity).** For $x, y \in E$,
-$$\operatorname{sim}(x,y) \;=\; \frac{\langle x, y\rangle}{\|x\|\,\|y\|}.$$
+$$\mathrm{sim}(x,y) \;=\; \frac{\langle x, y\rangle}{\|x\|\,\|y\|}.$$
  
-The convention $\operatorname{sim}(x,y)=0$ when either argument vanishes follows from division by zero in the formal development and is harmless: a null population vector carries no content to match.
+The convention $\mathrm{sim}(x,y)=0$ when either argument vanishes follows from division by zero in the formal development and is harmless: a null population vector carries no content to match.
  
-**Proposition 1 (symmetry).** $\operatorname{sim}(x,y)=\operatorname{sim}(y,x)$. *(`cosSim_comm`)*
+**Proposition 1 (symmetry).** $\mathrm{sim}(x,y)=\mathrm{sim}(y,x)$. *(`cosSim_comm`)*
  
-**Proposition 2 (boundedness).** $|\operatorname{sim}(x,y)| \le 1$ for all $x,y$. *(`abs_cosSim_le_one`)*
+**Proposition 2 (boundedness).** $|\mathrm{sim}(x,y)| \le 1$ for all $x,y$. *(`abs_cosSim_le_one`)*
  
 Proposition 2 is Cauchy–Schwarz. It is the proposition on which every fidelity threshold in the protocol depends: without it, a cut such as "fidelity exceeds $\tau$" is a cut on a quantity with no known range, and the corresponding null calibration has no reference scale.
  
-**Proposition 3 (calibration).** If $x \ne 0$ then $\operatorname{sim}(x,x)=1$. *(`cosSim_self`)*
+**Proposition 3 (calibration).** If $x \ne 0$ then $\mathrm{sim}(x,x)=1$. *(`cosSim_self`)*
  
-**Proposition 4 (gain invariance).** For $c > 0$, $\operatorname{sim}(c\,x, y)=\operatorname{sim}(x,y)$ and $\operatorname{sim}(x, c\,y)=\operatorname{sim}(x,y)$. *(`cosSim_smul_left`, `cosSim_smul_right`)*
+**Proposition 4 (gain invariance).** For $c > 0$, $\mathrm{sim}(c\,x, y)=\mathrm{sim}(x,y)$ and $\mathrm{sim}(x, c\,y)=\mathrm{sim}(x,y)$. *(`cosSim_smul_left`, `cosSim_smul_right`)*
  
 Proposition 4 is what permits fidelity to be compared across sessions and across channels with different gains, and it is the reason the protocol does not need an absolute amplitude calibration for the fidelity readout.
  
 **Definition 2 (closed-loop error).** For a measured response $r$ and target pattern $p$,
-$$e(r,p) \;=\; 1 - \operatorname{sim}(r,p).$$
+$$e(r,p) \;=\; 1 - \mathrm{sim}(r,p).$$
  
-**Proposition 5 (error range).** $0 \le e(r,p) \le 2$, with $e(r,p)=0$ if and only if $\operatorname{sim}(r,p)=1$. *(`loopError_mem_Icc`, `loopError_eq_zero_iff`)*
+**Proposition 5 (error range).** $0 \le e(r,p) \le 2$, with $e(r,p)=0$ if and only if $\mathrm{sim}(r,p)=1$. *(`loopError_mem_Icc`, `loopError_eq_zero_iff`)*
  
 The upper endpoint corresponds to an exactly anticorrelated response. Proposition 5 fixes the scale on which the corrector of §3.5 operates.
  
 **Definition 3 (representational dissimilarity).** For mean-centred response vectors $u, v$,
-$$D(u,v) \;=\; 1 - \rho(u,v), \qquad \rho(u,v) = \operatorname{sim}(u,v),$$
+$$D(u,v) \;=\; 1 - \rho(u,v), \qquad \rho(u,v) = \mathrm{sim}(u,v),$$
 the Pearson correlation of the uncentred vectors being the cosine similarity of their centred counterparts.
  
 **Proposition 6 (dissimilarity is well formed).** $0 \le D(u,v) \le 2$; $D(u,v)=D(v,u)$; and $D(u,u)=0$ for $u \ne 0$. *(`rsaDissim_mem_Icc`, `rsaDissim_comm`, `rsaDissim_self`)*
@@ -222,7 +222,7 @@ Proposition 27 is why a single interference number can serve as a safety stoppin
 ### 3.8 The reinstatement index
  
 Cortical reinstatement during retrieval of a written item is quantified against natural retrieval by
-$$\beta \;=\; \frac{\operatorname{cov}(c^{\text{written}}, \bar c^{\text{natural}})}{\operatorname{var}(\bar c^{\text{natural}})} .$$
+$$\beta \;=\; \frac{\mathrm{cov}(c^{\text{written}}, \bar c^{\text{natural}})}{\mathrm{var}(\bar c^{\text{natural}})} .$$
 Writing $u$ for the centred natural pattern and $v$ for the centred written pattern, and dropping the common factor that cancels, let $S_{uu} = \sum_i u_i^2$, $S_{uv} = \sum_i u_i v_i$, and let $\mathrm{RSS}(\beta) = \sum_i (v_i - \beta u_i)^2$.
  
 **Proposition 28 (quadratic expansion).** $\mathrm{RSS}(\beta) = S_{vv} - 2\beta S_{uv} + \beta^2 S_{uu}$. *(`rss_expand`)*
